@@ -1,0 +1,4 @@
+ZExp.app/
+.DS_Store
+.build/
+.deps/
