@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg"><img src="docs/images/download-en.svg" width="270" alt="Download ZExp 1.2 for Mac"></a><br>
+  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2.1/ZExp-1.2.1-arm64.dmg"><img src="docs/images/download-en.svg" width="270" alt="Download ZExp 1.2.1 for Mac"></a><br>
   <strong>Apple silicon · macOS 14+ · DMG · 3.7 MB</strong><br>
   <a href="https://github.com/zzandww/ZExp/releases">All downloads &amp; checksums</a>
 </p>
@@ -29,7 +29,7 @@ Open a project to see which folders contain changes, which files are staged, and
 
 ## Install
 
-[Download the DMG](https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg), open it, drag **ZExp** to **Applications**, then eject the disk image. The download is for Apple silicon only. The app interface is in Simplified Chinese.
+[Download the DMG](https://github.com/zzandww/ZExp/releases/download/v1.2.1/ZExp-1.2.1-arm64.dmg), open it, drag **ZExp** to **Applications**, then eject the disk image. The download is for Apple silicon only. The app interface is in Simplified Chinese.
 
 ## Build and run
 

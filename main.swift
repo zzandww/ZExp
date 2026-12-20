@@ -68,7 +68,7 @@ class Button:NSButton {
         target = self
         self.action = #selector(press)
         heightAnchor.constraint(equalToConstant:29).isActive = true
-        widthAnchor.constraint(greaterThanOrEqualToConstant:title.isEmpty ? 30 : 55).isActive = true
+        widthAnchor.constraint(greaterThanOrEqualToConstant:30).isActive = true
     }
     required init?(coder:NSCoder){ fatalError() }
     @objc func press(){run()}
@@ -118,6 +118,8 @@ final class Grid:NSTableView {
     var current = home, back = [URL](), forward = [URL]()
     var files = [Entry](), visible = [Entry]()
     var buttons = [String:Button]()
+    private var compactActions = [Button]()
+    private var fullToolbarWidth:CGFloat = 0
     var generation = 0, busy = false
     var showFolderSizes = UserDefaults.standard.bool(forKey:"showFolderSizes")
     var sizes = [URL:FolderSize](),sizeJobs = [URL:BlockOperation]()
@@ -142,10 +144,16 @@ final class Grid:NSTableView {
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("Explorer")
         window.center()
+        // Only the right column participates in the tab, Git and terminal layout.
+        let sidebar = Theme.sidebar(folderTree.build(self))
         let root = NSStackView()
         root.orientation = .vertical
         root.spacing = 5
-        fill(root,window.contentView!,9,7)
+        let columns = row([sidebar,root],gap:9)
+        fill(columns,window.contentView!,9,7)
+        for column in [sidebar,root] {
+            column.heightAnchor.constraint(equalTo:columns.heightAnchor).isActive = true
+        }
         func add(_ v:NSView,_ height:CGFloat = 0,_ inset:CGFloat = 0) {
             root.addArrangedSubview(v)
             v.widthAnchor.constraint(equalTo:root.widthAnchor,constant:-2*inset).isActive = true
@@ -206,6 +214,13 @@ final class Grid:NSTableView {
             button("terminal","终端","显示或隐藏内嵌终端 (⌃`)",toggleTerminal),button("star","收藏","收藏或取消收藏当前目录",pin),
             button("sidebar.right","预览","切换预览面板",togglePreview),
             button("eye","隐藏项目","显示或隐藏以点开头的文件",toggleHidden)],gap:6)
+        compactActions = ["剪切","复制","粘贴","重命名","删除","在访达中显示"].compactMap{buttons[$0]}
+        for action in compactActions {
+            action.setAccessibilityLabel(action.toolTip)
+            action.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+        }
+        fullToolbarWidth = commands.fittingSize.width
+        commands.setClippingResistancePriority(.defaultLow,for:.horizontal)
         add(commands,32,9)
         add(tabStrip,31,2)
         gitBar.spacing = 9
@@ -227,7 +242,6 @@ final class Grid:NSTableView {
         add(gitSurface,35)
         gitSurface.isHidden = true
         drawTabs()
-        let scrollSide = folderTree.build(self)
         let pane = NSScrollView()
         pane.autohidesScrollers = true
         pane.hasVerticalScroller = true
@@ -288,11 +302,10 @@ final class Grid:NSTableView {
         detail.widthAnchor.constraint(equalToConstant:218).isActive = true
         detail.alignment = .center
         preview.shouldCloseWithWindow = false
-        let sideSurface = Theme.sidebar(scrollSide)
         let filesSurface = Theme.surround(pane,color:.textBackgroundColor,amount:1)
         previewSurface = Theme.surround(previewPane,color:Theme.panel,amount:0.68,vertical:12)
-        let body = row([sideSurface,filesSurface,previewSurface],gap:7)
-        for view in [sideSurface,filesSurface,previewSurface] {view.heightAnchor.constraint(equalTo:body.heightAnchor).isActive = true}
+        let body = row([filesSurface,previewSurface],gap:7)
+        for view in [filesSurface,previewSurface] {view.heightAnchor.constraint(equalTo:body.heightAnchor).isActive = true}
         add(body)
         add(console.panel)
         console.setup(self)
@@ -305,9 +318,17 @@ final class Grid:NSTableView {
         status.textColor = .secondaryLabelColor
         space.textColor = .secondaryLabelColor
         add(row([status,NSView(),space]),19,9)
+        window.contentView?.layoutSubtreeIfNeeded()
+        updateActionLabels()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
         go(URL(fileURLWithPath:UserDefaults.standard.string(forKey:"lastFolder") ?? Bundle.main.bundleURL.deletingLastPathComponent().path,isDirectory:true))
+    }
+    func windowDidResize(_ notification:Notification){updateActionLabels()}
+    private func updateActionLabels(){
+        guard let bar = compactActions.first?.superview,bar.bounds.width > 0 else {return}
+        let position:NSControl.ImagePosition = bar.bounds.width < fullToolbarWidth ? .imageOnly:.imageLeading
+        for button in compactActions where button.imagePosition != position {button.imagePosition = position}
     }
     func numberOfRows(in tableView:NSTableView)->Int { visible.count }
     func tableView(_ tableView:NSTableView,viewFor column:NSTableColumn?,row i:Int)->NSView? {

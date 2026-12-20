@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg"><img src="docs/images/download.svg" width="270" alt="下载 ZExp 1.2 for Mac"></a><br>
+  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2.1/ZExp-1.2.1-arm64.dmg"><img src="docs/images/download.svg" width="270" alt="下载 ZExp 1.2.1 for Mac"></a><br>
   <strong>Apple 芯片 · macOS 14 及以上 · DMG · 3.7 MB</strong><br>
   <a href="https://github.com/zzandww/ZExp/releases">全部版本与校验文件</a>
 </p>
@@ -30,7 +30,7 @@
 
 ## 快速开始
 
-**直接安装**　[下载 DMG](https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg)，打开磁盘映像，将 **ZExp** 拖进 **Applications（应用程序）**，再推出磁盘映像。下载版仅适用于 Apple 芯片，无需安装 Xcode 即可浏览文件。使用 Git 功能需要本机有可用的 Git。
+**直接安装**　[下载 DMG](https://github.com/zzandww/ZExp/releases/download/v1.2.1/ZExp-1.2.1-arm64.dmg)，打开磁盘映像，将 **ZExp** 拖进 **Applications（应用程序）**，再推出磁盘映像。下载版仅适用于 Apple 芯片，无需安装 Xcode 即可浏览文件。使用 Git 功能需要本机有可用的 Git。
 
 ### 从源码构建
 
