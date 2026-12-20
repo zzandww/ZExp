@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg"><img src="docs/images/download-en.svg" width="270" alt="Download ZExp 1.2 for Mac"></a><br>
+  <strong>Apple silicon · macOS 14+ · DMG · 3.7 MB</strong><br>
+  <a href="https://github.com/zzandww/ZExp/releases">All downloads &amp; checksums</a>
+</p>
+
+<p align="center"><sub>Ad hoc signed and not notarized by Apple. macOS may block launch.</sub></p>
+
+<p align="center">
   <a href="README.md">简体中文</a> ·
   <a href="#build-and-run">Build and run</a> ·
   <a href="#review-changes">Review changes</a>
@@ -19,9 +27,13 @@
 
 Open a project to see which folders contain changes, which files are staged, and which branch you are on. The Git toolbar disappears when you leave the repository.
 
+## Install
+
+[Download the DMG](https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg), open it, drag **ZExp** to **Applications**, then eject the disk image. The download is for Apple silicon only. The app interface is in Simplified Chinese.
+
 ## Build and run
 
-ZExp targets macOS 14 and later. Building requires Git, the Xcode 26 toolchain and the macOS 26 SDK. The app has been tested on Apple silicon. The interface is currently in Simplified Chinese.
+ZExp targets macOS 14 and later. Building requires Git, the Xcode 26 toolchain and the macOS 26 SDK. The app has been tested on Apple silicon.
 
 ```sh
 git clone https://github.com/zzandww/ZExp.git

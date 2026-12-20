@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg"><img src="docs/images/download.svg" width="270" alt="下载 ZExp 1.2 for Mac"></a><br>
+  <strong>Apple 芯片 · macOS 14 及以上 · DMG · 3.7 MB</strong><br>
+  <a href="https://github.com/zzandww/ZExp/releases">全部版本与校验文件</a>
+</p>
+
+<p align="center"><sub>此版本为临时签名，未经 Apple 公证，macOS 可能阻止首次打开。</sub></p>
+
+<p align="center">
   <a href="README.en.md">English</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/guide.zh-CN.md">使用手册</a> ·
@@ -21,6 +29,10 @@
 打开一个代码项目，哪些目录有改动、哪些文件已经暂存、这次提交到底包含什么？ZExp 把这些信息放在浏览文件时就能看到的位置。进入普通目录时，Git 工具栏会自动收起。
 
 ## 快速开始
+
+**直接安装**　[下载 DMG](https://github.com/zzandww/ZExp/releases/download/v1.2/ZExp-1.2-arm64.dmg)，打开磁盘映像，将 **ZExp** 拖进 **Applications（应用程序）**，再推出磁盘映像。下载版仅适用于 Apple 芯片，无需安装 Xcode 即可浏览文件。使用 Git 功能需要本机有可用的 Git。
+
+### 从源码构建
 
 运行需要 **macOS 14 或更高版本**。从源码构建需要 Xcode 26 工具链、macOS 26 SDK 和 Git。当前版本在 Apple 芯片的 Mac 上验证过，界面为简体中文。
 
