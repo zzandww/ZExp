@@ -73,6 +73,7 @@ import Foundation
         let title = try git(dir,["log","-1","--format=%B"])
         let content = try git(dir,["show","HEAD:folder/renamed"])
         precondition(title.hasPrefix("标题\n\n详细说明") && content == "more")
+        try testCompression(dir)
         try testSync()
         print("OK")
     }
@@ -112,6 +113,53 @@ import Foundation
         try fm.removeItem(at:add.file)
         try fm.createSymbolicLink(at:add.file,withDestinationURL:twin)
         do {_ = try GitIgnorePlan(repo,[file]);fatalError()} catch is GitFailure {}
+    }
+    static func testCompression(_ root:URL)throws {
+        let fm = FileManager.default
+        let dir = root.appendingPathComponent("压缩 文件")
+        let nested = dir.appendingPathComponent("Nested")
+        try fm.createDirectory(at:nested,withIntermediateDirectories:true)
+        let original = Data(String(repeating:"ZExp 透明压缩\n",count:42000).utf8)
+        let doc = nested.appendingPathComponent("文稿.txt")
+        let hidden = dir.appendingPathComponent(".hidden")
+        let outside = root.appendingPathComponent("outside")
+        let small = dir.appendingPathComponent("small")
+        let repo = dir.appendingPathComponent(".git")
+        let package = dir.appendingPathComponent("Sample.app")
+        try fm.createDirectory(at:repo,withIntermediateDirectories:true)
+        try fm.createDirectory(at:package,withIntermediateDirectories:true)
+        let protectedFiles = [outside,repo.appendingPathComponent("config"),package.appendingPathComponent("app")]
+        for file in protectedFiles+[doc,hidden] {try original.write(to:file)}
+        try Data("abc".utf8).write(to:small)
+        try fm.createSymbolicLink(at:dir.appendingPathComponent("alias"),withDestinationURL:outside)
+        try fm.linkItem(at:outside,to:dir.appendingPathComponent("link"))
+        try fm.setAttributes([.posixPermissions:0o640,.creationDate:Date(timeIntervalSince1970:1_700_000_000)],ofItemAtPath:doc.path)
+        let metadata = try fm.attributesOfItem(atPath:doc.path)
+        let cancelled = Progress(totalUnitCount:-1)
+        cancelled.cancel()
+        precondition(TransparentCompression.run([dir],restore:false,progress:cancelled).changed == 0)
+        let first = TransparentCompression.run([doc],restore:false)
+        precondition(first.failed == 0 && first.changed == 1 && first.before > first.after)
+        precondition(TransparentCompression.allocatedIfCompressed(doc) == first.after)
+        let more = TransparentCompression.run([dir],restore:false)
+        precondition(more.changed == 1 && more.failed == 0)
+        for file in protectedFiles+[small] {precondition(TransparentCompression.allocatedIfCompressed(file) == nil)}
+        for file in [doc,hidden] {
+            let content = try Data(contentsOf:file)
+            precondition(content == original && TransparentCompression.allocatedIfCompressed(file) != nil)
+        }
+        let again = TransparentCompression.run([dir],restore:false)
+        precondition(again.changed == 0 && again.failed == 0)
+        let restored = TransparentCompression.run([dir],restore:true)
+        precondition(restored.failed == 0 && restored.changed == 2)
+        let content = try Data(contentsOf:doc)
+        precondition(content == original && TransparentCompression.allocatedIfCompressed(doc) == nil)
+        let after = try fm.attributesOfItem(atPath:doc.path)
+        for key in [FileAttributeKey.creationDate,.modificationDate,.posixPermissions] {
+            precondition((metadata[key] as! NSObject).isEqual(after[key]))
+        }
+        let size = FolderSize.calculate(package,cancelled:{false})
+        precondition(size?.bytes == Int64(original.count))
     }
     static func testSync() throws {
         let fm = FileManager.default

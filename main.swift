@@ -12,6 +12,8 @@ let dateFormat: DateFormatter = {
 struct Entry {
     let url: URL
     let folder: Bool
+    let package: Bool
+    let compressedBytes: Int64?
     let date: Date
     let bytes: Int
     let kind: String
@@ -20,12 +22,16 @@ struct Entry {
         url = u
         let v = try? u.resourceValues(forKeys: Set(keys))
         folder = v?.isDirectory == true && v?.isPackage != true
+        package = (v?.isDirectory == true && v?.isPackage == true) ||
+            (v?.isSymbolicLink == true && u.pathExtension.lowercased() == "app" &&
+                (try? u.resolvingSymlinksInPath().resourceValues(forKeys:[.isPackageKey]).isPackage) == true)
+        compressedBytes = v?.isRegularFile == true ? TransparentCompression.allocatedIfCompressed(u) : nil
         date = v?.contentModificationDate ?? .distantPast
-        bytes = v?.fileSize ?? 0
+        bytes = v?.fileSize ?? -1
         kind = folder ? "文件夹" : v?.localizedTypeDescription ?? "文件"
     }
 }
-let keys: [URLResourceKey] = [.isDirectoryKey,.isPackageKey,.contentModificationDateKey,.fileSizeKey,.localizedTypeDescriptionKey]
+let keys: [URLResourceKey] = [.isDirectoryKey,.isPackageKey,.isRegularFileKey,.isSymbolicLinkKey,.contentModificationDateKey,.fileSizeKey,.localizedTypeDescriptionKey]
 
 func label(_ s:String, _ size:CGFloat = 13) -> NSTextField {
     let l = NSTextField(labelWithString:s)
@@ -102,6 +108,7 @@ final class Grid:NSTableView {
     }
     var tabs = [Tab(url:home)], active = 0
     let tabStrip = TabStrip(), folderTree = FolderTree()
+    lazy var newTabButton = Button("plus","", "新建标签页 (⌘T)") { [weak self] in self?.newTab() }
     let preview = QLPreviewView(frame:.zero,style:.normal)!
     let detail = label("",12)
     let previewPane = NSStackView(), previewHint = NSStackView()
@@ -109,6 +116,8 @@ final class Grid:NSTableView {
     var repo:Repo?, codes = [String:String]()
     var gitSurface = NSView(), previewSurface = NSView()
     var gitID = 0
+    var compressionProgress:Progress?
+    lazy var stopCompression = Button("stop.circle","停止","停止处理后续文件"){[weak self] in self?.cancelCompression()}
     var progressText = ""
     var changesPanel:ChangesPanel?
     let console = Console()
@@ -203,7 +212,7 @@ final class Grid:NSTableView {
         address.font = .systemFont(ofSize:13)
         let location = row([path,address,edit,refreshButton],gap:2)
         let locationBar = Theme.surround(location,color:.textBackgroundColor,amount:0.82,radius:16,inset:9,vertical:2)
-        let nav = row([historyBar,parent,locationBar,search],gap:8)
+        let nav = row([historyBar,parent,locationBar,search,newTabButton],gap:8)
         search.controlSize = .large
         add(nav,40,4)
         let commands = row([button("folder.badge.plus","新建文件夹","",newFolder),line(true),
@@ -317,7 +326,8 @@ final class Grid:NSTableView {
         empty.topAnchor.constraint(equalTo:pane.topAnchor,constant:78).isActive = true
         status.textColor = .secondaryLabelColor
         space.textColor = .secondaryLabelColor
-        add(row([status,NSView(),space]),19,9)
+        stopCompression.isHidden = true
+        add(row([status,NSView(),space,stopCompression]),29,9)
         window.contentView?.layoutSubtreeIfNeeded()
         updateActionLabels()
         window.makeKeyAndOrderFront(nil)
@@ -346,6 +356,10 @@ final class Grid:NSTableView {
             image.heightAnchor.constraint(equalToConstant:21).isActive = true
             let r = row([image,label(e.name),NSView()])
             r.toolTip = e.name
+            if let disk = e.compressedBytes {
+                r.addArrangedSubview(ChangeBadge("透明压缩",color:Theme.blue))
+                r.toolTip = e.name+" · 占用 "+ByteCountFormatter.string(fromByteCount:disk,countStyle:.file)
+            }
             return r
         }
         let l = label(index == 1 ? (e.date == .distantPast ? "" : dateFormat.string(from:e.date)) :
@@ -353,8 +367,10 @@ final class Grid:NSTableView {
         l.textColor = .secondaryLabelColor
         if index == 3 {
             l.alignment = .right
-            if e.folder,let v = sizes[e.url] {
+            if e.folder || e.package,let v = sizes[e.url] {
                 l.toolTip = (v.partial ? "部分项目无法读取，已统计 ":"")+"\(v.bytes) 字节"
+            } else if let disk = e.compressedBytes {
+                l.toolTip = "透明压缩后占用 "+ByteCountFormatter.string(fromByteCount:disk,countStyle:.file)
             }
         }
         return index == 3 ? row([NSView(),l]) : row([l,NSView()])
@@ -389,17 +405,19 @@ final class Grid:NSTableView {
             case "4" where codes[a.name] != codes[b.name]: less = (codes[a.name] ?? "") < (codes[b.name] ?? "")
             case "1" where a.date != b.date: less = a.date < b.date
             case "2" where a.kind != b.kind: less = a.kind.localizedStandardCompare(b.kind) == .orderedAscending
-            case "3" where a.folder && self.showFolderSizes && self.sizes[a.url]?.bytes != self.sizes[b.url]?.bytes:
-                less = (self.sizes[a.url]?.bytes ?? -1) < (self.sizes[b.url]?.bytes ?? -1)
-            case "3" where !a.folder && a.bytes != b.bytes: less = a.bytes < b.bytes
+            case "3":
+                let left = self.sizes[a.url]?.bytes ?? Int64(a.bytes)
+                let right = self.sizes[b.url]?.bytes ?? Int64(b.bytes)
+                if left == right {return a.name.localizedStandardCompare(b.name) == (d?.ascending == false ? .orderedDescending:.orderedAscending)}
+                less = left < right
             default: return a.name.localizedStandardCompare(b.name) == (d?.ascending == false ? .orderedDescending:.orderedAscending)
             }
             return d?.ascending == false ? !less : less
         }
         grid.deselectAll(nil)
         grid.reloadData()
-        if showFolderSizes && grid.sortDescriptors.first?.key == "3" {
-            for e in visible where e.folder {startSize(e.url,priority:false)}
+        if grid.sortDescriptors.first?.key == "3" {
+            for e in visible where e.package || (showFolderSizes && e.folder) {startSize(e,priority:false)}
         }
         grid.selectRowIndexes(IndexSet(visible.indices.filter{old.contains(visible[$0].url)}),byExtendingSelection:false)
         empty.stringValue = visible.isEmpty ? (q.isEmpty ? "此文件夹为空" : "没有匹配的项目") : ""
@@ -556,6 +574,7 @@ final class Grid:NSTableView {
         m.items = [item("打开",#selector(openSelected),"o"),item("在新标签页打开",#selector(openTab)),item("在访达中显示",#selector(reveal)),.separator(),
                    item("新建文件夹",#selector(newFolder),"n",[.shift,.command]),item("重命名",#selector(rename),"r",[.shift,.command]),
                    .separator(),item("剪切",#selector(cut),"x"),item("复制",#selector(copyFiles),"c"),item("粘贴",#selector(paste),"v"),
+                   .separator(),item("透明压缩…",#selector(compressFiles)),item("还原透明压缩…",#selector(restoreFiles)),
                    .separator(),item("移到废纸篓",#selector(trash),"\u{8}"),item("刷新",#selector(refresh),"r")]
         m.addItem(.separator())
         m.addItem(item("在此处打开终端",#selector(terminalHere)))
@@ -571,6 +590,8 @@ final class Grid:NSTableView {
     }
     func validateMenuItem(_ menuItem:NSMenuItem)->Bool {
         switch menuItem.action {
+        case #selector(compressFiles):return canChangeCompression(restore:false)
+        case #selector(restoreFiles):return canChangeCompression(restore:true)
         case #selector(ignoreSelection):return !busy && repo != nil && !selected.isEmpty
         case #selector(diff),#selector(pull),#selector(push),#selector(branches):return !busy && repo != nil
         case #selector(changeAppearance(_:)):menuItem.state = menuItem.tag == UserDefaults.standard.integer(forKey:"appearanceMode") ? .on:.off;return true
@@ -635,7 +656,11 @@ final class Grid:NSTableView {
         UserDefaults.standard.set(list,forKey:"pins")
         folderTree.reload(restore:true);update()
     }
-    func drawTabs(){tabStrip.reload(self)}
+    func drawTabs(){
+        tabStrip.isHidden = tabs.count < 2
+        newTabButton.isHidden = !tabStrip.isHidden
+        tabStrip.reload(self)
+    }
     func switchTab(_ index:Int,save:Bool = true){
         if save {tabs[active] = Tab(url:current,back:back,forward:forward,query:search.stringValue)}
         active = index
@@ -800,8 +825,9 @@ extension Explorer {
         sizeJobs.removeAll()
         sizes.removeAll()
     }
-    func startSize(_ dir:URL,priority:Bool){
-        guard showFolderSizes,sizes[dir] == nil else {return}
+    func startSize(_ entry:Entry,priority:Bool){
+        let dir = entry.url
+        guard sizes[dir] == nil else {return}
         if let job = sizeJobs[dir] {
             if priority {job.queuePriority = .high}
             return
@@ -810,7 +836,9 @@ extension Explorer {
         let job = BlockOperation()
         job.queuePriority = priority ? .high:.low
         job.addExecutionBlock { [weak self,weak job] in
-            guard let job,!job.isCancelled,let result = FolderSize.calculate(dir,cancelled:{job.isCancelled}) else {return}
+            guard let job,!job.isCancelled else {return}
+            let target = entry.package ? dir.resolvingSymlinksInPath():dir
+            guard let result = FolderSize.calculate(target,cancelled:{job.isCancelled}) else {return}
             DispatchQueue.main.async { [weak self] in
                 guard let self,epoch == self.sizeEpoch else {return}
                 self.sizeJobs[dir] = nil
@@ -827,13 +855,16 @@ extension Explorer {
         sizeQueue.addOperation(job)
     }
     func sizeText(_ e:Entry)->String {
-        if e.folder {
-            guard showFolderSizes else {return ""}
-            startSize(e.url,priority:true)
+        if e.folder || e.package {
+            guard e.package || showFolderSizes else {return ""}
+            startSize(e,priority:true)
             guard let v = sizes[e.url] else {return "计算中…"}
             if v.partial && v.bytes == 0 {return "不完整"}
+            if v.bytes == 0 {return "0 字节"}
             return (v.partial ? "≥ ":"")+ByteCountFormatter.string(fromByteCount:v.bytes,countStyle:.file)
         }
+        if e.bytes < 0 {return "—"}
+        if e.bytes == 0 {return "0 字节"}
         return ByteCountFormatter.string(fromByteCount:Int64(e.bytes),countStyle:.file)
     }
 }

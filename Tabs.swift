@@ -28,6 +28,7 @@ final class TabStrip:NSView {
         cells.forEach{$0.removeFromSuperview()}
         cells.removeAll()
         widths.removeAll()
+        guard explorer.tabs.count > 1 else {return}
         for (i,tab) in explorer.tabs.enumerated() {
             let active = i == current
             let folder = FolderButton(explorer,tab.url,"folder.fill",tab.url.lastPathComponent){[weak explorer] in
@@ -48,7 +49,6 @@ final class TabStrip:NSView {
             close.image = close.image?.withSymbolConfiguration(.init(pointSize:10,weight:.medium))
             close.contentTintColor = .secondaryLabelColor
             close.widthAnchor.constraint(equalToConstant:30).isActive = true
-            close.isHidden = explorer.tabs.count == 1
             let content = row([folder,close],gap:0)
             let cell:NSView
             if active {
@@ -68,21 +68,20 @@ final class TabStrip:NSView {
             track.addSubview(cell)
             cells.append(cell)
         }
-        list.isHidden = cells.count < 2
         revealCurrent = true
         needsLayout = true
     }
     override func layout(){
         super.layout()
         guard !cells.isEmpty else {return}
-        let available = max(110,bounds.width - 36 - (list.isHidden ? 0:34))
+        let available = max(110,bounds.width - 70)
         let step = min(204,max(130,floor(available/CGFloat(cells.count))))
         let fullWidth = step*CGFloat(cells.count)
         let width = min(available,fullWidth)
         scroller.frame = NSRect(x:0,y:0,width:width,height:31)
         track.frame.size = NSSize(width:fullWidth,height:31)
         for (i,c) in cells.enumerated(){
-            widths[i].constant = step-12-(cells.count == 1 ? 0:30)
+            widths[i].constant = step-42
             c.frame = NSRect(x:CGFloat(i)*step,y:0,width:step-4,height:31)
         }
         plus.frame = NSRect(x:width+2,y:1,width:30,height:29)

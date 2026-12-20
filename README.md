@@ -5,12 +5,12 @@
 <h1 align="center">ZExp</h1>
 
 <p align="center">
-  <strong>在 Mac 上浏览文件、核对 Git 变更、打开终端。</strong><br>
+  <strong>在 Mac 上管理文件、透明压缩、核对 Git 变更。</strong><br>
   用 Swift 和 AppKit 构建的原生 macOS 文件管理器
 </p>
 
 <p align="center">
-  <a href="https://github.com/zzandww/ZExp/releases/download/v1.2.1/ZExp-1.2.1-arm64.dmg"><img src="docs/images/download.svg" width="270" alt="下载 ZExp 1.2.1 for Mac"></a><br>
+  <a href="https://github.com/zzandww/ZExp/releases/download/v1.3/ZExp-1.3-arm64.dmg"><img src="docs/images/download.svg" width="270" alt="下载 ZExp 1.3 for Mac"></a><br>
   <strong>Apple 芯片 · macOS 14 及以上 · DMG · 3.7 MB</strong><br>
   <a href="https://github.com/zzandww/ZExp/releases">全部版本与校验文件</a>
 </p>
@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="README.en.md">English</a> ·
+  <a href="#透明压缩">透明压缩</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/guide.zh-CN.md">使用手册</a> ·
   <a href="#常用快捷键">快捷键</a>
@@ -28,9 +29,23 @@
 
 打开一个代码项目，哪些目录有改动、哪些文件已经暂存、这次提交到底包含什么？ZExp 把这些信息放在浏览文件时就能看到的位置。进入普通目录时，Git 工具栏会自动收起。
 
+## 透明压缩
+
+**节省磁盘空间，文件仍然可以直接打开。** 选中文件或文件夹，右键选择「透明压缩…」。ZExp 会逐个检查文件，只在内容和属性校验通过、磁盘占用确实减少时替换。文件名和路径保持原样，不会生成 ZIP。
+
+![example.log 旁有蓝色透明压缩标记，大小列仍为 1.8 MB，应用包也显示了统计后的大小](docs/images/compression.png)
+
+**压完为什么仍显示 1.8 MB？** 大小列显示的是应用读取到的内容长度。上图的 `example.log` 使用重复文本做测试，压缩前后都是 1,800,000 字节，磁盘占用从约 1.8 MB 降到 16 KB。实际节省量取决于内容。
+
+- **查看占用**　文件名旁会显示蓝色「透明压缩」标记。把鼠标移到大小列即可查看压缩后的磁盘占用，操作完成时也会显示汇总。
+- **批量处理**　支持多选。选择文件夹时会递归处理现有文件，包含隐藏文件。点击底部「停止」可停止后续处理，已完成的文件保留当前状态。
+- **还原**　右键选择「还原透明压缩…」，将文件恢复为普通存储。请先关闭正在编辑的文件，并留出临时空间。
+
+仅支持本地 APFS 或 HFS+ 卷。会跳过应用包、链接、`.git`、未下载的云端文件和无法节省空间的文件。新放入目录的文件不会自动压缩。详见[使用手册](docs/guide.zh-CN.md#透明压缩)。
+
 ## 快速开始
 
-**直接安装**　[下载 DMG](https://github.com/zzandww/ZExp/releases/download/v1.2.1/ZExp-1.2.1-arm64.dmg)，打开磁盘映像，将 **ZExp** 拖进 **Applications（应用程序）**，再推出磁盘映像。下载版仅适用于 Apple 芯片，无需安装 Xcode 即可浏览文件。使用 Git 功能需要本机有可用的 Git。
+**直接安装**　[下载 DMG](https://github.com/zzandww/ZExp/releases/download/v1.3/ZExp-1.3-arm64.dmg)，打开磁盘映像，将 **ZExp** 拖进 **Applications（应用程序）**，再推出磁盘映像。下载版仅适用于 Apple 芯片，无需安装 Xcode 即可浏览文件。使用 Git 功能需要本机有可用的 Git。
 
 ### 从源码构建
 
@@ -51,9 +66,9 @@ open ZExp.app
 
 ### 1. 找到要改的文件
 
-按 **⌘L** 粘贴项目路径，或点地址栏里的任一级目录。左侧可以展开目录树，上方可以把源码、文档和测试目录分别放在标签页里。用 **⌘P** 预览选中的文件，按住 **⌥** 拖到另一个标签页即可复制。
+按 **⌘L** 粘贴项目路径，或点地址栏里的任一级目录。左侧可以展开目录树。单标签时自动隐藏标签栏，点击搜索框旁的「＋」或按 **⌘T** 即可新建标签。用 **⌘P** 预览选中的文件，按住 **⌥** 拖到另一个标签页即可复制。
 
-想知道构建产物占了多少空间？在「显示」里开启「显示文件夹大小」，等统计完成后点击大小列排序。此选项默认关闭。
+想知道构建产物占了多少空间？在「显示」里开启「显示文件夹大小」，等统计完成后点击大小列排序。此选项默认关闭。应用包会自动统计内部文件的合计大小，不受此开关影响。
 
 ### 2. 区分工作区和暂存区
 
